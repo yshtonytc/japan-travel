@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+  <meta name="referrer" content="no-referrer">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>伊豆 2 日包车交互式行程地图 · 12/21–12/22</title>
@@ -815,13 +816,13 @@ svg.leaflet-image-layer.leaflet-interactive path {
       <div id="svg-tooltip" class="hidden pointer-events-none fixed z-[500] bg-stone-900/90 text-white text-[11px] font-medium px-2.5 py-1 rounded-lg shadow-md"></div>
     </div>
 
-    <!-- Top-Left: Segmented Map-Source Bar (No API Keys) -->
-    <div class="absolute top-3 left-3 z-[410] flex flex-col items-start gap-1.5 max-w-[calc(100%-108px)]">
+    <!-- Top-Right: Segmented Map-Source Bar (No API Keys) -->
+    <div class="absolute top-3 right-3 z-[410] flex flex-col items-start gap-1.5 max-w-[calc(100%-108px)]">
       <div class="inline-flex flex-wrap items-center gap-0.5 bg-white/95 backdrop-blur-md p-1 rounded-xl shadow-md border border-stone-200/90 text-[11px]">
-        <button data-source="gsi" class="source-btn px-2 py-1.5 rounded-lg font-semibold transition">日本地理院</button>
-        <button data-source="osm" class="source-btn px-2 py-1.5 rounded-lg font-semibold transition">OSM</button>
-        <button data-source="carto" class="source-btn px-2 py-1.5 rounded-lg font-semibold transition">Carto</button>
-        <button data-source="svg" class="source-btn px-2 py-1.5 rounded-lg font-semibold transition">离线示意图</button>
+        <button data-source="topo" class="source-btn px-2 py-1.5 rounded-lg font-semibold transition">地形街道</button>
+        <button data-source="gray" class="source-btn px-2 py-1.5 rounded-lg font-semibold transition">浅灰</button>
+        <button data-source="sat" class="source-btn px-2 py-1.5 rounded-lg font-semibold transition">卫星</button>
+        <button data-source="svg" class="source-btn px-2 py-1.5 rounded-lg font-semibold transition">离线</button>
       </div>
 
       <!-- Subtle Auto-Fallback Notice -->
@@ -831,8 +832,8 @@ svg.leaflet-image-layer.leaflet-interactive path {
       </div>
     </div>
 
-    <!-- Top-Right: Fit Bounds & Zoom Controls -->
-    <div class="absolute top-3 right-3 z-[410] flex flex-col items-end gap-2">
+    <!-- Top-Left: Fit Bounds & Zoom Controls -->
+    <div class="absolute top-3 left-3 z-[410] flex flex-col items-end gap-2">
       <button
         id="btn-fit-bounds"
         type="button"
@@ -1310,10 +1311,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     ];
 
     // =========================================================================
-    // 3. DUAL-ENGINE MAP CONTROLLER (ZERO API KEYS + 3-SECOND AUTO-FALLBACK)
+    // 3. DUAL-ENGINE MAP CONTROLLER (ZERO API KEYS + 6-SECOND AUTO-FALLBACK)
     // =========================================================================
     let currentTab = 'day1';
-    let activeSource = 'svg'; // 'gsi' | 'osm' | 'carto' | 'svg'
+    let activeSource = 'svg'; // topo | gray | sat | svg
     let leafletMap = null;
     let leafletLayerGroup = null;
     let leafletTileLayer = null;
@@ -1330,20 +1331,17 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     let isDraggingSvg = false;
     let dragStart = { x: 0, y: 0 };
 
+    let referenceLayer = null;
     const TILE_PROVIDERS = {
-      gsi: {
-        url: 'https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',
-        opts: { attribution: '国土地理院', maxZoom: 18 }
-      },
-      osm: {
-        url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-        opts: { attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors', maxZoom: 19 }
-      },
-      carto: {
-        url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-        opts: { attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>', subdomains: 'abcd', maxZoom: 19 }
-      }
+      topo: { base: 'World_Topo_Map', max: 19, credit: 'Esri, HERE, Garmin, Intermap, USGS, Esri Japan, METI, © OpenStreetMap contributors' },
+      gray: { base: 'Canvas/World_Light_Gray_Base', labels: 'Canvas/World_Light_Gray_Reference', max: 16, credit: 'Esri, HERE, Garmin, © OpenStreetMap contributors' },
+      sat: { base: 'World_Imagery', labels: 'Reference/World_Boundaries_and_Places', max: 19, credit: 'Esri, Vantor, Earthstar Geographics, HERE, Garmin, © OpenStreetMap contributors' }
     };
+    function esriLayer(service, maxNativeZoom, zIndex, attribution) {
+      return L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/' + service + '/MapServer/tile/{z}/{y}/{x}', {
+        maxNativeZoom, maxZoom: 19, zIndex, attribution, referrerPolicy: 'no-referrer'
+      });
+    }
 
     function initLeaflet() {
       if (typeof L === 'undefined') {
@@ -1365,6 +1363,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     }
 
     function switchSource(source, isAutoFallback = false) {
+      const wasOffline = activeSource === 'svg';
+      if (referenceLayer) {
+        referenceLayer.remove();
+        referenceLayer = null;
+      }
       if (leafletTileLayer) {
         leafletTileLayer.off('tileload tileerror');
         leafletMap.removeLayer(leafletTileLayer);
@@ -1415,7 +1418,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
       const cfg = TILE_PROVIDERS[source];
-      leafletTileLayer = L.tileLayer(cfg.url, cfg.opts);
+      leafletMap.invalidateSize();
+      if (wasOffline && leafletBounds) leafletMap.fitBounds(leafletBounds, { padding: [36, 36], maxZoom: 13 });
+      leafletTileLayer = esriLayer(cfg.base, cfg.max, 1, cfg.credit);
 
       leafletTileLayer.on('tileload', () => {
         tilesLoadedSuccessfully = true;
@@ -1430,20 +1435,14 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
       });
 
       leafletTileLayer.addTo(leafletMap);
+      if (cfg.labels) referenceLayer = esriLayer(cfg.labels, 16, 2).addTo(leafletMap);
 
-      // 3-second timeout auto-fallback if tiles fail to load
+      // 6-second timeout auto-fallback if tiles fail to load
       tileLoadTimer = setTimeout(() => {
         if (!tilesLoadedSuccessfully && activeSource !== 'svg') {
           switchSource('svg', true);
         }
-      }, 3000);
-
-      setTimeout(() => {
-        if (leafletMap) {
-          leafletMap.invalidateSize();
-          if (leafletBounds) leafletMap.fitBounds(leafletBounds, { padding: [36, 36], maxZoom: 13 });
-        }
-      }, 120);
+      }, 6000);
     }
 
     // =========================================================================
@@ -2038,8 +2037,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
         }
       });
 
-      switchSource('svg');
       renderTab('day1');
+      switchSource('topo');
     });
   </script>
 </body>
