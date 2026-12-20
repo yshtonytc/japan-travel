@@ -1044,6 +1044,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             time: '14:25–15:10',
             name: '龙宫窟',
             subName: '龍宮窟',
+            placeId: 'ChIJ67Pk1KxZF2ARssLlwVpSghM',
             coords: [34.6393, 138.9125],
             address: '静岡県下田市田牛',
             tel: '',
@@ -1057,6 +1058,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             time: '15:25–15:55',
             name: '白滨神社 & 白滨海滩',
             subName: '白濱神社・白浜大浜海岸',
+            destination: '伊古奈比咩命神社(白濱神社)',
+            placeId: 'ChIJi_cMKUVfF2ARDn1ptMQ0y38',
             coords: [34.6897, 138.9736],
             address: '静岡県下田市白浜2740',
             tel: '0558-22-1183',
@@ -1112,6 +1115,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
             time: '12:00 午饭 · 13:00–14:20 游览',
             name: '堂岛洞窟游船 & 天窗洞',
             subName: '堂ヶ島マリン・天窓洞',
+            destination: '堂ヶ島マリン 遊覧船･クルーズ船のりば',
+            placeId: 'ChIJxfGsjHL3GWARF7wxDSd8hQ0',
             coords: [34.7825, 138.7654],
             address: '静岡県賀茂郡西伊豆町仁科2060',
             tel: '0558-52-0013',
@@ -1547,8 +1552,17 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     // =========================================================================
     // 5. SHARED POPUP & MARKER HELPERS
     // =========================================================================
+    function mapLinks(stop) {
+      const name = stop.isHotel ? HOTEL.name : stop.destination || stop.subName;
+      const query = encodeURIComponent(name + ' ' + stop.address);
+      return {
+        place: 'https://www.google.com/maps/search/?api=1&query=' + query + (stop.placeId ? '&query_place_id=' + stop.placeId : ''),
+        drive: 'https://www.google.com/maps/dir/?api=1&destination=' + query + '&travelmode=driving' + (stop.placeId ? '&destination_place_id=' + stop.placeId : '')
+      };
+    }
+
     function buildPopupHTML(stop, color) {
-      const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${stop.coords[0]},${stop.coords[1]}`;
+      const links = mapLinks(stop);
       return `
         <div class="min-w-[210px] max-w-[265px]">
           <div class="flex items-center gap-1.5 mb-1">
@@ -1560,10 +1574,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
           <div class="text-[11px] text-stone-700 mt-1.5 bg-stone-50 p-2 rounded-lg border border-stone-100 leading-relaxed">
             ${stop.tip}
           </div>
-          <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer"
+          <a href="${links.place}" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:8px;text-decoration:underline">Google Maps · 查看地点</a>
+          <a href="${links.drive}" target="_blank" rel="noopener noreferrer"
              class="mt-2.5 w-full inline-flex items-center justify-center gap-1 text-xs font-semibold text-white py-1.5 px-3 rounded-lg transition hover:opacity-90"
              style="background:${color}; color:#ffffff;">
-            <span>Google Maps 一键导航</span>
+            <span>驾车导航</span>
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
             </svg>
@@ -1738,7 +1753,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
       `;
 
       document.getElementById('timeline-list').innerHTML = route.stops.map((stop, index) => {
-        const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${stop.coords[0]},${stop.coords[1]}`;
+        const links = mapLinks(stop);
         const badgeStyle = stop.isHotel
           ? 'background:#1c1917; color:#fbbf24; border:1.5px solid #f59e0b;'
           : `background:${route.color}; color:#ffffff;`;
@@ -1762,16 +1777,16 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                   </div>
                 </div>
                 <h3 class="text-sm font-bold text-stone-900 mt-0.5 leading-snug">${stop.name}</h3>
-                <p class="text-[11px] text-stone-500 truncate">${stop.jpName}</p>
+                <a href="${links.place}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-[11px] text-stone-500" style="text-decoration:underline">${stop.jpName} · 查看地点</a>
                 ${route.offsets[index] >= 50 ? `<p class="text-xs text-stone-600">备用路线停靠点距标记直线约 ${route.offsets[index]} 米，请确认入口。</p>` : ''}
                 <div class="mt-2 text-xs text-stone-700 bg-[#fafaf9] rounded-xl p-2.5 leading-relaxed border border-stone-100">
                   ${stop.tip}
                 </div>
                 <div class="mt-2 flex items-center justify-between gap-2 text-[11px] text-stone-500">
                   <span class="truncate">🕒 ${stop.hours}</span>
-                  <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()"
+                  <a href="${links.drive}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()"
                      class="shrink-0 inline-flex items-center gap-0.5 font-semibold hover:underline" style="color:${route.color}">
-                    <span>Google Maps 导航</span>
+                    <span>驾车导航</span>
                     <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
                     </svg>
@@ -1805,7 +1820,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
         });
 
         L.marker(HOTEL.coords, { icon: createLeafletIcon('★', '#1c1917', true), zIndexOffset: 600 })
-          .bindPopup(`<div class="min-w-[200px]"><div class="font-bold text-stone-900 text-sm">★ ${HOTEL.name}</div><div class="text-[11px] text-stone-500 mt-0.5">${HOTEL.jpName}</div><div class="text-[11px] text-stone-600 mt-1">${HOTEL.address}</div><div class="text-[11px] text-stone-600">TEL: ${HOTEL.tel}</div></div>`)
+          .bindPopup(buildPopupHTML(ROUTES.day1.stops[0], "#1c1917"))
           .addTo(leafletLayerGroup);
 
         leafletBounds = L.latLngBounds(pts);
